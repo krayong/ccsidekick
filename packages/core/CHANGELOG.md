@@ -1,5 +1,15 @@
 # ccsidekick
 
+## 1.14.0
+
+### Minor Changes
+
+- 51803c1: Sync the bundled pricing table with the published Anthropic pricing page.
+
+### Patch Changes
+
+- 911f31b: Show context usage against the window its percentage counts against (`24% (98k/400k)`). Claude Code 2.1.336 and later report the percentage against the auto-compact window, so dividing by the full model window beside it no longer matched.
+
 ## 1.13.0
 
 ### Minor Changes
