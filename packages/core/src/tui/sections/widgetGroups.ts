@@ -68,7 +68,7 @@ export const WIDGET_DESCRIPTIONS: Readonly<Record<WidgetId, string>> = {
 	thinking: "The active thinking/reasoning level.",
 	output_style: "The active output style.",
 	agent: "The active subagent, if one is running.",
-	context_usage: "The fraction of the context window used.",
+	context_usage: "Context used, as a share of the window that triggers auto-compact.",
 	compactions: "The number of context compactions this session.",
 	cache_hit: "The prompt cache hit rate.",
 	token_burn: "The token consumption rate.",
