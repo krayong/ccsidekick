@@ -505,6 +505,21 @@ test("a non-USD line currency keeps the local parenthetical on cost_burn and bal
 	expect(value("balance")).toBe("$10.00 (₹950)");
 });
 
+const contextValue = (c: ContextInfo): string | undefined =>
+	composeStatusline({ ...base, context: c })
+		.fields.find((f) => f.id === "context_usage")
+		?.segments.find((seg) => seg.role === "value")?.text;
+
+test("context usage divides the tokens by the window the percentage counts against", () => {
+	// `used_percentage` counts against Claude Code's auto-compact window, not `context_window_size`, so the
+	// full window as the denominator would contradict the percentage.
+	expect(contextValue({ ...context, usedPct: 24, usedTokens: 98_000, pctWindow: 400_000 })).toBe(
+		"24% (98k/400k)",
+	);
+	// With no estimate (nothing used yet) the full window is the denominator; 0% cannot contradict it.
+	expect(contextValue({ ...context, usedPct: 0, usedTokens: 0 })).toBe("0% (0/1M)");
+});
+
 test("context/block/weekly usage paint only caution/critical; a nominal band stays default", () => {
 	const val = (input: ComposeInputs, id: WidgetId) =>
 		composeStatusline(input)

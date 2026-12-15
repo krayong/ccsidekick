@@ -94,3 +94,44 @@ test("absent context_window ⇒ zeros and a nominal band", () => {
 	expect(c.band).toBe("nominal");
 	expect(c.compactPressure).toBe(false);
 });
+
+const pctWindowAt = (usedPct: number, tokens: number, size = 1_000_000): number | undefined =>
+	deriveContext(
+		{
+			...base,
+			context_window: {
+				used_percentage: usedPct,
+				total_input_tokens: tokens,
+				context_window_size: size,
+			},
+		},
+		scan({}),
+	).pctWindow;
+
+test("pctWindow back-computes the auto-compact window, to the nearest 100k", () => {
+	// 98k at 24% is a ~408k window, far short of the 1M model window.
+	expect(pctWindowAt(24, 98_000)).toBe(400_000);
+	expect(pctWindowAt(6, 24_000)).toBe(400_000);
+});
+
+test("pctWindow is the full window when the percentage agrees with it", () => {
+	// Auto-compact off, or a CLI that still measures against `context_window_size`.
+	expect(pctWindowAt(42, 418_000)).toBe(1_000_000);
+	expect(pctWindowAt(3, 25_000)).toBe(1_000_000);
+	expect(pctWindowAt(50, 99_000, 200_000)).toBe(200_000);
+});
+
+test("pctWindow never exceeds the full window", () => {
+	expect(pctWindowAt(50, 600_000)).toBe(1_000_000);
+});
+
+test("pctWindow keeps the unrounded estimate when rounding would land below the tokens in use", () => {
+	// 404k at 98% is a ~412k window: 400k would sit under the tokens, and 500k would contradict the 98%.
+	expect(pctWindowAt(98, 404_000)).toBe(Math.round(404_000 / 0.98));
+});
+
+test("pctWindow is absent without a percentage or a token count to divide", () => {
+	expect(pctWindowAt(0, 0)).toBeUndefined();
+	expect(pctWindowAt(0, 3000)).toBeUndefined();
+	expect(deriveContext(base, scan({})).pctWindow).toBeUndefined();
+});

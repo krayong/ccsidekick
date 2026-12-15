@@ -430,7 +430,9 @@ const FIELD_REGISTRY: readonly RegistryEntry[] = [
 		build: (ctx) => {
 			const c = ctx.context;
 			if (c.windowSize <= 0) return null;
-			const value = `${pct(c.usedPct)} (${humanize(c.usedTokens)}/${humanize(c.windowSize)})`;
+			// The denominator is the window `usedPct` counts against, not `windowSize`: the two differ under
+			// auto-compact. Before any usage is reported there is no estimate, and the full window stands in.
+			const value = `${pct(c.usedPct)} (${humanize(c.usedTokens)}/${humanize(c.pctWindow ?? c.windowSize)})`;
 			return field("context_usage", value, elevated(c.band));
 		},
 	},

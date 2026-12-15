@@ -4,15 +4,39 @@ import type { Payload, TranscriptScan } from "../sources";
 import { contextBand } from "./signals";
 
 export interface ContextInfo {
+	/** Claude Code's `used_percentage`: `usedTokens` against the auto-compact window (100 = compaction fires), or against `windowSize` when auto-compact is off. */
 	readonly usedPct: number;
 	readonly usedTokens: number;
 	readonly windowSize: number;
+	/**
+	 * Estimated window `usedPct` counts against, back-computed from `usedTokens`: the auto-compact window, or
+	 * `windowSize` when the percentage agrees with it. Absent until the payload reports usage.
+	 */
+	readonly pctWindow?: number;
 	readonly band: SignalLevel;
 	readonly compactions: number;
 	/** Cache-read share of input-class tokens, 0–100. */
 	readonly cacheHitPct: number;
 	/** True once `usedPct` passes the auto-compact-imminent cutoff; trips the `compact_hint` pressure mood. */
 	readonly compactPressure: boolean;
+}
+
+/** The estimated window is shown to this grain: `used_percentage` is too coarse to resolve it any finer. */
+const PCT_WINDOW_STEP = 100_000;
+
+/**
+ * The payload carries no auto-compact window, so recover it as `usedTokens / usedPct`. `used_percentage`
+ * arrives rounded, so the estimate snaps to `windowSize` when that lies inside the rounding interval, and
+ * otherwise rounds to `PCT_WINDOW_STEP`; when that would land below the tokens in use the raw estimate stands.
+ */
+function pctWindow(usedPct: number, usedTokens: number, windowSize: number): number | undefined {
+	if (usedPct < 1 || usedTokens <= 0 || windowSize <= 0) return undefined;
+	const lo = (usedTokens * 100) / (usedPct + 0.5);
+	const hi = (usedTokens * 100) / (usedPct - 0.5);
+	if (windowSize >= lo && windowSize <= hi) return windowSize;
+	const est = (usedTokens * 100) / usedPct;
+	const rounded = Math.round(est / PCT_WINDOW_STEP) * PCT_WINDOW_STEP;
+	return Math.min(rounded < usedTokens ? Math.round(est) : rounded, windowSize);
 }
 
 /**
@@ -36,10 +60,13 @@ export function deriveContext(payload: Payload, scan: TranscriptScan): ContextIn
 		: denom > 0 ? (t.cache_read / denom) * 100
 		: 0;
 
+	const estWindow = pctWindow(usedPct, usedTokens, windowSize);
+
 	return {
 		usedPct,
 		usedTokens,
 		windowSize,
+		...(estWindow !== undefined ? { pctWindow: estWindow } : {}),
 		band: contextBand(usedPct),
 		compactions: scan.compactions,
 		cacheHitPct,
