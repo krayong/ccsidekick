@@ -1,5 +1,11 @@
 # ccsidekick
 
+## 1.15.0
+
+### Minor Changes
+
+- a311da3: Sync the bundled pricing table with the published Anthropic pricing page.
+
 ## 1.14.0
 
 ### Minor Changes
